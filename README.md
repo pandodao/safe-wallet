@@ -20,14 +20,10 @@ encryption:
 - `private_key` 按原样参与推导，必须与当时 `dapp` 配置里的写法完全一致，不要转换格式。当时只填了 `session_private_key` 的，把那个值填到这里的 `private_key`。
 - 旧 keystore 只用来推导密钥，不会登录 Mixin。
 - **旧 keystore 要长期保留。** 配置后新建的子钱包也用它加密，删掉或改动这组配置，这些子钱包和旧子钱包都会解不开。
-- **重启 worker 前，先处理已人工补付的转账。** 解不开期间卡住的转账仍是已分配状态（`transfers.status = 2`），worker 重启后会自动付出，已经人工补付的会重复付款。先停掉 worker，查出这些转账：
+- **重启 worker 前，先处理已人工补付的转账。** 解不开期间卡住的转账仍是已分配状态（`transfers.status = 2`），worker 重启后会自动付出，已经人工补付的会重复付款。先停掉 worker，查出这些转账并逐笔核对：
 
   ```sql
   SELECT id, trace_id, user_id, asset_id, amount, created_at FROM transfers WHERE status = 2;
   ```
 
-  逐笔核对，只把确认已人工补付的改为已处理（`status = 3`），再启动 worker：
-
-  ```sql
-  UPDATE transfers SET status = 3 WHERE trace_id = '已人工补付的 trace_id' AND status = 2;
-  ```
+  不要直接把已补付的转账改为已处理（`status = 3`）：分配给它的 outputs（含找零部分）不会再被后续转账选中，这部分余额会留在子钱包里无法使用。发现已补付的转账时先不要启动 worker，处理好这一笔和它占用的 outputs 再启动。没有补付过的不用处理。
