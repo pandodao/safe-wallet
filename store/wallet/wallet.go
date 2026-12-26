@@ -15,42 +15,50 @@ import (
 	"github.com/tsenart/nap"
 )
 
-func New(db *nap.DB, encryptionKey []byte) core.WalletStore {
+// New creates a wallet store. The first key encrypts, all keys are tried in
+// order when decrypting.
+func New(db *nap.DB, keys [][]byte) core.WalletStore {
 	cache, err := lru.New[string, *core.Wallet](256)
 	if err != nil {
 		panic(err)
 	}
 
-	if len(encryptionKey) != 32 {
-		panic("encryption key must be 32 bytes long")
+	if len(keys) == 0 {
+		panic("encryption key is required")
 	}
 
-	if bytes.Equal(encryptionKey, make([]byte, 32)) {
-		panic("encryption key must not be all zeros")
+	for _, key := range keys {
+		if len(key) != 32 {
+			panic("encryption key must be 32 bytes long")
+		}
+
+		if bytes.Equal(key, make([]byte, 32)) {
+			panic("encryption key must not be all zeros")
+		}
 	}
 
 	return &walletStore{
 		db:    db,
 		cache: cache,
-		key:   encryptionKey,
+		keys:  keys,
 	}
 }
 
 type walletStore struct {
 	db    *nap.DB
 	cache *lru.Cache[string, *core.Wallet]
-	key   []byte // AES encryption key
+	keys  [][]byte // AES encryption keys, the first one encrypts
 }
 
 var columns = []string{"user_id", "label", "session_id", "pin_token", "pin", "private_key", "spend_key"}
 
 func (s *walletStore) Create(ctx context.Context, wallet *core.Wallet) error {
-	encryptedPin, err := encrypt(s.key, wallet.Pin)
+	encryptedPin, err := encrypt(s.keys[0], wallet.Pin)
 	if err != nil {
 		return fmt.Errorf("failed to encrypt PIN: %w", err)
 	}
 
-	encryptedSpendKey, err := encrypt(s.key, wallet.SpendKey)
+	encryptedSpendKey, err := encrypt(s.keys[0], wallet.SpendKey)
 	if err != nil {
 		return fmt.Errorf("failed to encrypt SpendKey: %w", err)
 	}
@@ -86,7 +94,7 @@ func (s *walletStore) List(ctx context.Context) ([]*core.Wallet, error) {
 
 	var wallets []*core.Wallet
 	for rows.Next() {
-		wallet, err := decodeWallet(rows, s.key)
+		wallet, err := decodeWallet(rows, s.keys)
 		if err != nil {
 			return nil, fmt.Errorf("failed to decode wallet: %w", err)
 		}
@@ -99,10 +107,10 @@ func (s *walletStore) List(ctx context.Context) ([]*core.Wallet, error) {
 func (s *walletStore) find(ctx context.Context, userID string) (*core.Wallet, error) {
 	b := sq.Select(columns...).From("wallets").Where(sq.Eq{"user_id": userID})
 	row := b.RunWith(s.db).QueryRowContext(ctx)
-	return decodeWallet(row, s.key)
+	return decodeWallet(row, s.keys)
 }
 
-func decodeWallet(row sq.RowScanner, key []byte) (*core.Wallet, error) {
+func decodeWallet(row sq.RowScanner, keys [][]byte) (*core.Wallet, error) {
 	var wallet core.Wallet
 	var encryptedPin, encryptedSpendKey string
 	err := row.Scan(&wallet.UserID, &wallet.Label, &wallet.SessionID, &wallet.PinToken, &encryptedPin, &wallet.PrivateKey, &encryptedSpendKey)
@@ -110,17 +118,35 @@ func decodeWallet(row sq.RowScanner, key []byte) (*core.Wallet, error) {
 		return nil, err
 	}
 
-	wallet.Pin, err = decrypt(key, encryptedPin)
-	if err != nil {
-		return nil, fmt.Errorf("failed to decrypt PIN: %w", err)
+	// report the error of the first key if none of them works
+	var firstErr error
+	for _, key := range keys {
+		wallet.Pin, wallet.SpendKey, err = decryptSecrets(key, encryptedPin, encryptedSpendKey)
+		if err == nil {
+			return &wallet, nil
+		}
+
+		if firstErr == nil {
+			firstErr = err
+		}
 	}
 
-	wallet.SpendKey, err = decrypt(key, encryptedSpendKey)
+	return nil, firstErr
+}
+
+// decryptSecrets requires the PIN and the spend key to be encrypted by the same key.
+func decryptSecrets(key []byte, encryptedPin, encryptedSpendKey string) (pin, spendKey string, err error) {
+	pin, err = decrypt(key, encryptedPin)
 	if err != nil {
-		return nil, fmt.Errorf("failed to decrypt SpendKey: %w", err)
+		return "", "", fmt.Errorf("failed to decrypt PIN: %w", err)
 	}
 
-	return &wallet, nil
+	spendKey, err = decrypt(key, encryptedSpendKey)
+	if err != nil {
+		return "", "", fmt.Errorf("failed to decrypt SpendKey: %w", err)
+	}
+
+	return pin, spendKey, nil
 }
 
 // Encryption and decryption helper functions
