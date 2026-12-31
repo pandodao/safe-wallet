@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/asaskevich/govalidator"
-	"github.com/fox-one/mixin-sdk-go/v2"
+	"github.com/fox-one/mixin-sdk-go/v3"
 	"github.com/google/uuid"
 	"github.com/pandodao/safe-wallet/core"
 	"github.com/zyedidia/generic/mapset"
