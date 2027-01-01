@@ -3,7 +3,7 @@ package transfer
 import (
 	"context"
 
-	"github.com/fox-one/mixin-sdk-go/v2"
+	"github.com/fox-one/mixin-sdk-go/v3"
 	lru "github.com/hashicorp/golang-lru/v2"
 )
 

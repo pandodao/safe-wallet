@@ -6,7 +6,7 @@ package cmd
 import (
 	"fmt"
 
-	"github.com/fox-one/mixin-sdk-go/v2"
+	"github.com/fox-one/mixin-sdk-go/v3"
 	"github.com/google/uuid"
 	"github.com/pandodao/safe-wallet/handler/rpc/safewallet"
 	"github.com/spf13/cobra"

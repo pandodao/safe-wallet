@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fox-one/mixin-sdk-go/v2"
+	"github.com/fox-one/mixin-sdk-go/v3"
 	"github.com/pandodao/safe-wallet/core"
 	"github.com/spf13/viper"
 	"github.com/tsenart/nap"

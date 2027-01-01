@@ -11,6 +11,7 @@ import (
 	"syscall"
 
 	"github.com/carlmjohnson/versioninfo"
+	"github.com/fox-one/mixin-sdk-go/v3"
 	"github.com/pandodao/safe-wallet/cmd/worker/cmds"
 	"github.com/pandodao/safe-wallet/worker/cashier"
 	"github.com/pandodao/safe-wallet/worker/cleaner"
@@ -35,6 +36,7 @@ func main() {
 	flag.BoolVar(&opt.debug, "debug", false, "debug mode")
 	flag.BoolVar(&opt.version, "version", false, "show version")
 	flag.Parse()
+	mixin.UseUserAgent("safe-wallet-worker")
 
 	flag.Args()
 
