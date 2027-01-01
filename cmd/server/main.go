@@ -12,7 +12,6 @@ import (
 	"syscall"
 
 	"github.com/carlmjohnson/versioninfo"
-	"github.com/fox-one/mixin-sdk-go/v3"
 	"github.com/spf13/viper"
 	"golang.org/x/sync/errgroup"
 )
@@ -35,7 +34,6 @@ func main() {
 	flag.BoolVar(&opt.debug, "debug", false, "debug mode")
 	flag.BoolVar(&opt.version, "version", false, "show version")
 	flag.Parse()
-	mixin.UseUserAgent("safe-wallet-server")
 
 	if opt.version {
 		fmt.Printf("safe-wallet server\n\tversion: %s\n\tcommit: %s\n", version, commit)

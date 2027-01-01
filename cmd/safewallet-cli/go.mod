@@ -5,7 +5,7 @@ go 1.27.4
 toolchain go1.27.5
 
 require (
-	github.com/fox-one/mixin-sdk-go/v3 v3.3.0
+	github.com/fox-one/mixin-sdk-go/v3 v3.5.0
 	github.com/google/uuid v1.6.0
 	github.com/pandodao/safe-wallet v1.0.0
 	github.com/spf13/cobra v1.8.1
